@@ -7,7 +7,8 @@ import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.metadata.Person;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.commands.ParseBox;
+import net.minecraft.commands.ParseContext;
 import org.slf4j.Logger;
 import polycube.polycore.text.TextComponents;
 
@@ -16,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @SuppressWarnings("unused")
 public final class PolyCommands {
@@ -67,13 +70,11 @@ public final class PolyCommands {
         return registration(modId).commands();
     }
 
-    static @Nullable CommandNode<CommandSourceStack> findNode(CommandSourceStack source, String path) {
-        CommandNode<CommandSourceStack> node = source.getServer().getCommands().getDispatcher().getRoot();
-        for (String part : path.split(" ")) {
-            node = node.getChild(part);
-            if (node == null || !node.canUse(source)) return null;
-        }
-        return node;
+    static Map<String, CommandNode<ParseContext>> visibleSubcommands(ParseBox parseBox, ParseContext context, String modId) {
+        var command = parseBox.parse(modId, context);
+        if (command.isEmpty()) return Map.of();
+        return parseBox.getSmartUsage(command, context).keySet().stream()
+                .collect(Collectors.toMap(CommandNode::getName, Function.identity()));
     }
 
     private static Registration registration(String modId) {
