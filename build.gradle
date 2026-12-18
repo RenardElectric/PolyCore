@@ -15,6 +15,15 @@ repositories {
     }
 }
 
+fabricApi {
+    configureTests() {
+        createSourceSet = true
+        modId = "polycore-gametest"
+        enableClientGameTests = false
+        eula = true
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${loader_version}"
