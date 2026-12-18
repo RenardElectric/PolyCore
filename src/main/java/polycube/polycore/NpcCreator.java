@@ -241,6 +241,9 @@ public final class NpcCreator {
         private final Map<UUID, NpcDescriptor> descriptorsByEntity = new LinkedHashMap<>();
         private final Map<NpcDescriptor, NpcCallback> callbacksByDescriptor = new LinkedHashMap<>();
 
+        // Callbacks can change registrations during a tick. Reuse the immutable snapshot until then.
+        private @Nullable Map<NpcDescriptor, NpcCallback> snapshot;
+
         private RuntimeState() {}
 
         private RuntimeState(List<NpcDescriptor> descriptors) {
@@ -261,7 +264,8 @@ public final class NpcCreator {
         }
 
         private Map<NpcDescriptor, NpcCallback> registrations() {
-            return Map.copyOf(callbacksByDescriptor);
+            if (snapshot == null) snapshot = Map.copyOf(callbacksByDescriptor);
+            return snapshot;
         }
 
         private @Nullable NpcCallback callback(UUID entityId) {
@@ -284,13 +288,18 @@ public final class NpcCreator {
 
         private void restore(NpcDescriptor descriptor, NpcFactory factory) {
             try {
-                callbacksByDescriptor.put(descriptor, Objects.requireNonNull(
+                register(descriptor, Objects.requireNonNull(
                         factory.create(descriptor.callbackData()),
                         "NPC factory returned null"
                 ));
             } catch (RuntimeException exception) {
                 LOGGER.error("Failed to restore NPC {} of type {}", descriptor.mannequinId(), descriptor.type(), exception);
             }
+        }
+
+        private void register(NpcDescriptor descriptor, NpcCallback callback) {
+            callbacksByDescriptor.put(descriptor, callback);
+            snapshot = null;
         }
 
         private void putWithoutSaving(NpcDescriptor descriptor) {
@@ -303,7 +312,7 @@ public final class NpcCreator {
                 throw new IllegalStateException("An NPC entity UUID is already registered");
             }
 
-            callbacksByDescriptor.put(descriptor, callback);
+            register(descriptor, callback);
             putWithoutSaving(descriptor);
             setDirty();
         }
@@ -315,6 +324,7 @@ public final class NpcCreator {
             descriptorsByEntity.remove(descriptor.mannequinId(), descriptor);
             descriptorsByEntity.remove(descriptor.textDisplayId(), descriptor);
             callbacksByDescriptor.remove(descriptor);
+            snapshot = null;
             setDirty();
             return descriptor;
         }
